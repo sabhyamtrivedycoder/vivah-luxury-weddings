@@ -82,10 +82,12 @@ button, input, select, textarea {
 }
 
 .brand-mark {
-  width: 42px;
-  height: 42px;
-  object-fit: cover;
-  border-radius: 50%;
+  width: auto;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: #ffffff;
+  padding: 3px 6px;
   border: 1px solid var(--line-brass);
 }
 
