@@ -1,5 +1,15 @@
 (() => {
-  // Mobile menu toggle
+  // Sanitize user input to prevent injection or malformed query strings
+  function cleanInput(str, maxLen) {
+    return String(str || '')
+      .replace(/[<>`"'\\]/g, '')
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, maxLen);
+  }
+
+  // Mobile navigation drawer
   const toggle = document.getElementById('menuToggle');
   const drawer = document.getElementById('mobileDrawer');
   if (toggle && drawer) {
@@ -19,13 +29,13 @@
           io.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.1 });
+    }, { threshold: 0.08 });
     reveals.forEach((el) => io.observe(el));
   } else {
     reveals.forEach((el) => el.classList.add('visible'));
   }
 
-  // Interactive Destination Wedding Investment & Brief Estimator (index.html)
+  // Interactive Destination Wedding Scope Estimator (index.html)
   const regionSel = document.getElementById('estRegion');
   const guestsSel = document.getElementById('estGuests');
   const daysSel = document.getElementById('estDays');
@@ -35,15 +45,15 @@
 
   function updateEstimate() {
     if (!regionSel || !guestsSel || !daysSel || !tierOut) return;
-    const region = regionSel.value;
-    const guests = parseInt(guestsSel.value, 10);
-    const days = parseInt(daysSel.value, 10);
+    const region = cleanInput(regionSel.value, 80);
+    const guests = Math.min(1000, Math.max(50, parseInt(guestsSel.value, 10) || 200));
+    const days = Math.min(7, Math.max(1, parseInt(daysSel.value, 10) || 3));
 
     let minCr = 0.65;
     let maxCr = 1.1;
     let scope = 'Turnkey Venue Sourcing, Architectural Mandap & Hospitality Desk';
 
-    if (region.includes('Rajasthan')) {
+    if (region.includes('Rajasthan') || region.includes('Goa')) {
       minCr = 1.25;
       maxCr = 2.6;
       scope = 'Palace Buyout Logistics, Heritage Decor Styling & Artist Management';
@@ -94,19 +104,61 @@
     });
   }
 
-  // Contact page WhatsApp brief builder (contact.html)
+  // Contact page sanitized WhatsApp brief builder + honeypot & cooldown guard
   const contactForm = document.getElementById('vlwContactForm');
+  let lastSubmitAt = 0;
   if (contactForm) {
     contactForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = document.getElementById('cName')?.value.trim() || 'Guest';
-      const city = document.getElementById('cDest')?.value.trim() || 'Undecided Destination';
-      const month = document.getElementById('cMonth')?.value.trim() || 'Upcoming Season';
-      const brief = document.getElementById('cBrief')?.value.trim() || 'Full wedding planning & decor inquiry';
+      const honeypot = document.getElementById('cWebsite');
+      if (honeypot && honeypot.value.trim() !== '') {
+        return; // Silently drop automated bot submissions
+      }
+      const now = Date.now();
+      if (now - lastSubmitAt < 3000) return;
+      lastSubmitAt = now;
+
+      const consent = document.getElementById('cConsent');
+      if (consent && !consent.checked) {
+        consent.focus();
+        return;
+      }
+
+      const name = cleanInput(document.getElementById('cName')?.value, 80) || 'Guest';
+      const city = cleanInput(document.getElementById('cDest')?.value, 80) || 'Undecided Destination';
+      const month = cleanInput(document.getElementById('cMonth')?.value, 60) || 'Upcoming Season';
+      const brief = cleanInput(document.getElementById('cBrief')?.value, 320) || 'Full wedding planning & decor inquiry';
+
       const msg = encodeURIComponent(
         `Hi Vivah Luxury Weddings team, this is ${name}. Destination: ${city} | Timeline: ${month}. Notes: ${brief}`
       );
-      window.open(`https://wa.me/919999278742?text=${msg}`, '_blank', 'noopener');
+      window.open(`https://wa.me/919999278742?text=${msg}`, '_blank', 'noopener,noreferrer');
     });
+  }
+
+  // Privacy / Essential Cookie Consent Notice
+  const consentKey = 'vlw_privacy_consent_v1';
+  const banner = document.getElementById('cookieBanner');
+  const acceptBtn = document.getElementById('cookieAccept');
+  const resetBtn = document.getElementById('resetConsentBtn');
+
+  try {
+    if (banner && !localStorage.getItem(consentKey)) {
+      banner.classList.add('show');
+    }
+    if (acceptBtn && banner) {
+      acceptBtn.addEventListener('click', () => {
+        localStorage.setItem(consentKey, 'essential_accepted');
+        banner.classList.remove('show');
+      });
+    }
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        localStorage.removeItem(consentKey);
+        if (banner) banner.classList.add('show');
+      });
+    }
+  } catch (_) {
+    // Storage disabled in private mode; no-op
   }
 })();
